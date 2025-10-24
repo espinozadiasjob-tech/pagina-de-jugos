@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plataforma de Juegos Matemáticos</title>
+<style>
+body { font-family: Arial, sans-serif; text-align: center; background: linear-gradient(to right,#89f7fe,#66a6ff); color:#333; margin:0; padding:0; }
+h1,h2,p { margin:20px 0; }
+input, select, button { padding:10px; margin:5px; font-size:16px; border-radius:8px; border:none; }
+button { cursor:pointer; background-color:#ffdd59; transition:0.3s; }
+button:hover { background-color:#ffd700; }
+#pantalla-registro, #pantalla-inicio, #pantalla-juego, #pantalla-final, #pantalla-docente, #pantalla-admin, #pantalla-seleccion-juego { display:none; }
+#pantalla-login { display:block; } /* Mostrar login al inicio */
+.opciones button { display:block; width:200px; margin:10px auto; }
+#cronometro { font-weight:bold; font-size:20px; margin-top:10px; }
+#errorLogin, #errorRegistro { color:red; }
+table { margin: 0 auto; border-collapse: collapse; }
+table, th, td { border: 1px solid #333; padding: 8px; }
+#pantalla-seleccion-juego button { margin: 10px; padding: 10px 20px; font-size: 16px; border-radius: 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de Registro -->
+<div id="pantalla-registro">
+<h1>Registro de Usuario</h1>
+<input type="text" id="regUsuario" placeholder="Usuario"><br>
+<input type="password" id="regContrasena" placeholder="Contraseña"><br>
+<label>Rol:</label>
+<select id="regRol">
+<option value="estudiante">Estudiante</option>
+<option value="docente">Docente</option>
+<option value="administrador">Administrador</option>
+</select><br>
+<button onclick="registrarUsuario()">Registrar</button>
+<p id="errorRegistro"></p>
+<button onclick="mostrarLogin()">Ir al Login</button>
+</div>
+
+<!-- Pantalla de Login -->
+<div id="pantalla-login">
+<h1>Ingreso a Plataforma</h1>
+<input type="text" id="usuario" placeholder="Usuario"><br>
+<input type="password" id="contrasena" placeholder="Contraseña"><br>
+<button onclick="login()">Ingresar</button>
+<p id="errorLogin"></p>
+<button onclick="mostrarRegistro()">Registrarse</button>
+</div>
+
+<!-- Pantalla de Inicio Estudiante -->
+<div id="pantalla-inicio">
+<h1>Juego Matemático</h1>
+<p>¡Pon a prueba tus habilidades matemáticas!</p>
+<label for="nivel">Selecciona nivel:</label>
+<select id="nivel">
+<option value="facil">Fácil</option>
+<option value="medio">Medio</option>
+<option value="dificil">Difícil</option>
+</select><br>
+<button onclick="empezarJuego()">Comenzar Juego</button>
+<button onclick="cerrarSesion()">Cerrar Sesión</button>
+</div>
+
+<!-- NUEVO: Pantalla de selección de Juegos Matemáticos -->
+<div id="pantalla-seleccion-juego">
+<h1>Seleccione un Juego Matemático</h1>
+<button onclick="seleccionarJuego('aritmetica')">Juegos de Aritmética</button>
+<button onclick="seleccionarJuego('algebra')">Juegos de Álgebra</button>
+<button onclick="seleccionarJuego('geometria')">Juegos de Geometría</button>
+<button onclick="seleccionarJuego('destacados')">Juegos Destacados</button>
+<br>
+<button onclick="mostrarEstudiante()">Volver</button>
+</div>
+
+<!-- Pantalla de Juego -->
+<div id="pantalla-juego">
+<h2 id="pregunta"></h2>
+<div class="opciones">
+<button onclick="verificarRespuesta(0)" id="op0"></button>
+<button onclick="verificarRespuesta(1)" id="op1"></button>
+<button onclick="verificarRespuesta(2)" id="op2"></button>
+<button onclick="verificarRespuesta(3)" id="op3"></button>
+</div>
+<p>Puntaje: <span id="puntaje">0</span></p>
+<p id="cronometro">Tiempo: 15s</p>
+</div>
+
+<!-- Pantalla Final -->
+<div id="pantalla-final">
+<h2>¡Juego Terminado!</h2>
+<p>Puntaje final: <span id="puntajeFinal"></span></p>
+<button onclick="reiniciarJuego()">Jugar de Nuevo</button>
+<button onclick="cerrarSesion()">Cerrar Sesión</button>
+</div>
+
+<!-- Pantalla Docente -->
+<div id="pantalla-docente">
+<h1>Gestión de Preguntas</h1>
+<button onclick="agregarPregunta()">Agregar Pregunta</button>
+<table id="tablaPreguntas">
+<tr><th>Pregunta</th><th>Opciones</th><th>Respuesta Correcta</th></tr>
+</table>
+<button onclick="cerrarSesion()">Cerrar Sesión</button>
+</div>
+
+<!-- Pantalla Administrador -->
+<div id="pantalla-admin">
+<h1>Gestión de Usuarios</h1>
+<button onclick="agregarUsuarioAdmin()">Agregar Usuario</button>
+<table id="tablaUsuarios">
+<tr><th>Usuario</th><th>Rol</th><th>Acciones</th></tr>
+</table>
+<button onclick="cerrarSesion()">Cerrar Sesión</button>
+</div>
+
+<script>
+// --------------------- Gestión de Usuarios ---------------------
+function inicializarUsuarios() {
+    if(!localStorage.getItem("usuarios")){
+        let usuarios = [
+            {usuario:"admin", contrasena:"admin", rol:"administrador"},
+            {usuario:"docente1", contrasena:"1234", rol:"docente"},
+            {usuario:"estudiante1", contrasena:"1234", rol:"estudiante"}
+        ];
+        localStorage.setItem("usuarios", JSON.stringify(usuarios));
+    }
+}
+inicializarUsuarios();
+
+function mostrarRegistro(){
+    ocultarPantallas();
+    document.getElementById("pantalla-registro").style.display="block";
+}
+function mostrarLogin(){
+    ocultarPantallas();
+    document.getElementById("pantalla-login").style.display="block";
+}
+
+function ocultarPantallas(){
+    let ids = ["pantalla-login","pantalla-registro","pantalla-inicio","pantalla-juego","pantalla-final","pantalla-docente","pantalla-admin","pantalla-seleccion-juego"];
+    ids.forEach(id=>document.getElementById(id).style.display="none");
+}
+
+function registrarUsuario(){
+    let nombre = document.getElementById("regUsuario").value;
+    let contrasena = document.getElementById("regContrasena").value;
+    let rol = document.getElementById("regRol").value;
+    let error = document.getElementById("errorRegistro");
+    let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+    if(!nombre || !contrasena){ error.innerText="Complete todos los campos."; return; }
+    if(usuarios.some(u=>u.usuario===nombre)){ error.innerText="Usuario ya existe."; return; }
+    usuarios.push({usuario:nombre, contrasena:contrasena, rol:rol});
+    localStorage.setItem("usuarios", JSON.stringify(usuarios));
+    error.innerText="Registro exitoso. Puede iniciar sesión.";
+}
+
+// --------------------- Login ---------------------
+let usuarioActual = null;
+function login(){
+    let nombre = document.getElementById("usuario").value;
+    let contrasena = document.getElementById("contrasena").value;
+    let error = document.getElementById("errorLogin");
+    let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+    let usuario = usuarios.find(u=>u.usuario===nombre && u.contrasena===contrasena);
+    if(usuario){
+        usuarioActual = usuario;
+        error.innerText="";
+        switch(usuario.rol){
+            case "estudiante": mostrarEstudiante(); break;
+            case "docente": mostrarDocente(); break;
+            case "administrador": mostrarAdmin(); break;
+        }
+    }else{
+        error.innerText="Usuario o contraseña incorrectos.";
+    }
+}
+
+function cerrarSesion(){
+    usuarioActual = null;
+    mostrarLogin();
+}
+
+// --------------------- Estudiante ---------------------
+let puntaje = 0, preguntaActual=0, tiempo=15, intervalo, preguntas=[];
+let nivelSeleccionado = "facil";
+
+function mostrarEstudiante(){
+    ocultarPantallas();
+    document.getElementById("pantalla-inicio").style.display="block";
+}
+
+function empezarJuego(){
+    nivelSeleccionado=document.getElementById("nivel").value;
+    ocultarPantallas();
+    document.getElementById("pantalla-juego").style.display="block";
+    puntaje=0; preguntaActual=0; document.getElementById("puntaje").innerText=puntaje;
+    generarPreguntas(5); mostrarPregunta(); iniciarCronometro();
+}
+
+// --------------------- Juego Matemático Original ---------------------
+function generarPregunta(){
+    let a,b,resultado, opciones=[];
+    let operadores = ["+","-","x","÷"];
+    let operador = operadores[Math.floor(Math.random()*4)];
+    if(nivelSeleccionado==="facil"){a=Math.floor(Math.random()*10)+1;b=Math.floor(Math.random()*10)+1;}
+    else if(nivelSeleccionado==="medio"){a=Math.floor(Math.random()*50)+1;b=Math.floor(Math.random()*50)+1;}
+    else{a=Math.floor(Math.random()*100)+1;b=Math.floor(Math.random()*100)+1;}
+    switch(operador){
+        case "+": resultado=a+b; break;
+        case "-": resultado=a-b; break;
+        case "x": resultado=a*b; break;
+        case "÷": b=Math.floor(Math.random()*9)+1; resultado=Math.floor(a/b); a=resultado*b; break;
+    }
+    opciones.push(resultado);
+    while(opciones.length<4){
+        let op = resultado + Math.floor(Math.random()*10)-5;
+        if(!opciones.includes(op)) opciones.push(op);
+    }
+    opciones.sort(()=>Math.random()-0.5);
+    return {pregunta:`${a} ${operador} ${b}`, opciones:opciones, respuesta:opciones.indexOf(resultado)};
+}
+
+function generarPreguntas(n=5){preguntas=[]; for(let i=0;i<n;i++) preguntas.push(generarPregunta());}
+
+function mostrarPregunta(){
+    if(preguntaActual<preguntas.length){
+        let q=preguntas[preguntaActual];
+        document.getElementById("pregunta").innerText=q.pregunta;
+        for(let i=0;i<4;i++) document.getElementById("op"+i).innerText=q.opciones[i];
+        tiempo=15; document.getElementById("cronometro").innerText=`Tiempo: ${tiempo}s`;
+    }else finalizarJuego();
+}
+
+function verificarRespuesta(opcionElegida){
+    clearInterval(intervalo);
+    if(opcionElegida===preguntas[preguntaActual].respuesta) puntaje+=10;
+    preguntaActual++; document.getElementById("puntaje").innerText=puntaje;
+    mostrarPregunta(); iniciarCronometro();
+}
+
+function iniciarCronometro(){
+    intervalo=setInterval(()=>{
+        tiempo--; document.getElementById("cronometro").innerText=`Tiempo: ${tiempo}s`;
+        if(tiempo<=0){clearInterval(intervalo); preguntaActual++; mostrarPregunta(); iniciarCronometro();}
+    },1000);
+}
+
+function finalizarJuego(){
+    clearInterval(intervalo);
+    ocultarPantallas();
+    document.getElementById("pantalla-final").style.display="block";
+    document.getElementById("puntajeFinal").innerText=puntaje;
+}
+
+function reiniciarJuego(){
+    mostrarEstudiante();
+}
+
+// --------------------- Docente ---------------------
+let preguntasDocente = [];
+function mostrarDocente(){
+    ocultarPantallas();
+    document.getElementById("pantalla-docente").style.display="block";
+    actualizarTablaPreguntas();
+}
+
+function agregarPregunta(){
+    let texto = prompt("Ingrese la pregunta (ej: 5 + 3):");
+    let op1 = prompt("Opción 1:"); let op2 = prompt("Opción 2:");
+    let op3 = prompt("Opción 3:"); let op4 = prompt("Opción 4:");
+    let correcta = prompt("Número de la respuesta correcta (1-4):");
+    preguntasDocente.push({pregunta:texto, opciones:[op1,op2,op3,op4], respuesta:correcta-1});
+    actualizarTablaPreguntas();
+}
+
+function actualizarTablaPreguntas(){
+    let tabla = document.getElementById("tablaPreguntas");
+    tabla.innerHTML="<tr><th>Pregunta</th><th>Opciones</th><th>Respuesta Correcta</th></tr>";
+    preguntasDocente.forEach(p=>{
+        tabla.innerHTML+=`<tr><td>${p.pregunta}</td><td>${p.opciones.join(", ")}</td><td>${p.opciones[p.respuesta]}</td></tr>`;
+    });
+}
+
+// --------------------- Administrador ---------------------
+function mostrarAdmin(){
+    ocultarPantallas();
+    document.getElementById("pantalla-admin").style.display="block";
+    actualizarTablaUsuarios();
+}
+
+function agregarUsuarioAdmin(){
+    let nombre = prompt("Nombre de usuario:");
+    let contrasena = prompt("Contraseña:");
+    let rol = prompt("Rol (estudiante/docente/administrador):");
+    if(!nombre || !contrasena || !rol){ alert("Complete todos los campos"); return; }
+    let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+    usuarios.push({usuario:nombre, contrasena:contrasena, rol:rol});
+    localStorage.setItem("usuarios", JSON.stringify(usuarios));
+    actualizarTablaUsuarios();
+}
+
+function actualizarTablaUsuarios(){
+    let tabla = document.getElementById("tablaUsuarios");
+    let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+    tabla.innerHTML="<tr><th>Usuario</th><th>Rol</th><th>Acciones</th></tr>";
+    usuarios.forEach((u,i)=>{
+        tabla.innerHTML+=`<tr><td>${u.usuario}</td><td>${u.rol}</td>
+        <td><button onclick="eliminarUsuario(${i})">Eliminar</button></td></tr>`;
+    });
+}
+
+function eliminarUsuario(index){
+    let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+    usuarios.splice(index,1);
+    localStorage.setItem("usuarios", JSON.stringify(usuarios));
+    actualizarTablaUsuarios();
+}
+
+// --------------------- NUEVO: Módulo de Juegos Matemáticos ---------------------
+let juegoActualModulo = "";
+let preguntasModulo = [];
+
+function mostrarSeleccionJuegos(){
+    ocultarPantallas();
+    document.getElementById("pantalla-seleccion-juego").style.display="block";
+}
+
+function seleccionarJuego(modulo){
+    juegoActualModulo = modulo;
+    generarPreguntasModulo(modulo);
+    ocultarPantallas();
+    document.getElementById("pantalla-juego").style.display="block";
+    puntaje = 0;
+    preguntaActual = 0;
+    document.getElementById("puntaje").innerText = puntaje;
+    mostrarPreguntaModulo();
+    iniciarCronometro();
+}
+
+function generarPreguntasModulo(modulo){
+    preguntasModulo = [];
+    for(let i=0; i<5; i++){
+        let a = 0, b = 0, resultado = 0, pregunta = "", opciones = [];
+        if(modulo === "aritmetica"){
+            a = Math.floor(Math.random()*20)+1;
+            b = Math.floor(Math.random()*20)+1;
+            let operadores = ["+","-","x","÷"];
+            let operador = operadores[Math.floor(Math.random()*4)];
+            switch(operador){
+                case "+": resultado = a+b; break;
+                case "-": resultado = a-b; break;
+                case "x": resultado = a*b; break;
+                case "÷": b = Math.floor(Math.random()*9)+1; resultado = Math.floor(a/b); a = resultado*b; break;
+            }
+            pregunta = `${a} ${operador} ${b}`;
+        } else if(modulo === "algebra"){
+            a = Math.floor(Math.random()*10)+1;
+            b = Math.floor(Math.random()*10)+1;
+            pregunta = `x + ${b} = ${a+b}`;
+            resultado = a;
+        } else if(modulo === "geometria"){
+            a = Math.floor(Math.random()*10)+1;
+            b = Math.floor(Math.random()*10)+1;
+            pregunta = `Área de rectángulo ${a} x ${b}`;
+            resultado = a*b;
+        } else if(modulo === "destacados"){
+            a = Math.floor(Math.random()*10)+1;
+            b = Math.floor(Math.random()*10)+1;
+            pregunta = `Batalla: ${a} + ${b}`;
+            resultado = a+b;
+        }
+
+        opciones.push(resultado);
+        while(opciones.length < 4){
+            let op = resultado + Math.floor(Math.random()*5)-2;
+            if(!opciones.includes(op)) opciones.push(op);
+        }
+        opciones.sort(()=>Math.random()-0.5);
+        preguntasModulo.push({pregunta: pregunta, opciones: opciones, respuesta: opciones.indexOf(resultado)});
+    }
+}
+
+function mostrarPreguntaModulo(){
+    if(preguntaActual < preguntasModulo.length){
+        let q = preguntasModulo[preguntaActual];
+        document.getElementById("pregunta").innerText = q.pregunta;
+        for(let i=0;i<4;i++) document.getElementById("op"+i).innerText = q.opciones[i];
+        tiempo = 15; document.getElementById("cronometro").innerText = `Tiempo: ${tiempo}s`;
+    } else {
+        finalizarJuego();
+    }
+}
+
+// Sobrescribir la función global verificarRespuesta para usar la modularidad
+function verificarRespuesta(opcionElegida){
+    if(preguntasModulo.length>0){
+        clearInterval(intervalo);
+        if(opcionElegida === preguntasModulo[preguntaActual].respuesta) puntaje += 10;
+        preguntaActual++;
+        document.getElementById("puntaje").innerText = puntaje;
+        mostrarPreguntaModulo();
+        iniciarCronometro();
+    } else {
+        // Juego original
+        clearInterval(intervalo);
+        if(opcionElegida===preguntas[preguntaActual].respuesta) puntaje+=10;
+        preguntaActual++; document.getElementById("puntaje").innerText=puntaje;
+        mostrarPregunta(); iniciarCronometro();
+    }
+}
+
+// Agregar botón "Ir a Juegos" en pantalla de inicio
+document.addEventListener("DOMContentLoaded", function(){
+    let btnJuegos = document.createElement("button");
+    btnJuegos.innerText = "Ir a Juegos";
+    btnJuegos.onclick = mostrarSeleccionJuegos;
+    let pantallaInicio = document.getElementById("pantalla-inicio");
+    if(pantallaInicio) pantallaInicio.appendChild(btnJuegos);
+});
+</script>
+
+</body>
+</html>
